@@ -172,6 +172,8 @@ local function display_name(abs)
     return vim.fn.fnamemodify(abs, ":~:.")
 end
 
+local set_maps
+
 local create_win = function()
     M.parent_win = vim.api.nvim_get_current_win()
 
@@ -193,6 +195,7 @@ local create_win = function()
         --style = "minimal",
         border = "rounded",
     })
+    set_maps()
 
     remove_closed_buffers()
     check_new_buffers()
@@ -220,42 +223,44 @@ M.setup = function()
 
 
     vim.keymap.set("n",'<leader><leader>',function() vim.cmd("QuickBufToggle") end)
+    
+    set_maps = function()
+      vim.keymap.set("n", "<Esc>", function() close() end, { buffer = M.state.buf, nowait = true })
+      vim.keymap.set("n", "<C-c>", function() close() end, { buffer = M.state.buf, nowait = true })
 
-    vim.keymap.set("n", "<Esc>", function() close() end, { buffer = M.state.buf, nowait = true })
-    vim.keymap.set("n", "<C-c>", function() close() end, { buffer = M.state.buf, nowait = true })
-
-    vim.keymap.set("n", "<CR>", function()
+      vim.keymap.set("n", "<CR>", function()
         local lineno = vim.api.nvim_win_get_cursor(M.state.win)[1]
         local lines = vim.api.nvim_buf_get_lines(M.state.buf, 0, -1, false)
         local word = lines[lineno]
         if not word or vim.trim(word) == "" then
-            return
+          return
         end
 
         -- Existing entries are already keyed by display name; new ones need resolving
         local key = word
         if M.active_buffers[key] == nil then
-            local abs = resolve_path(word)
-            key = display_name(abs)
+          local abs = resolve_path(word)
+          key = display_name(abs)
 
-            if M.active_buffers[key] == nil then
-                -- bufadd reuses an existing buffer for this path if there is one
-                local new_buf = vim.fn.bufadd(abs)
-                vim.bo[new_buf].buflisted = true
-                vim.fn.bufload(new_buf)
-                M.active_buffers[key] = new_buf
-            end
+          if M.active_buffers[key] == nil then
+            -- bufadd reuses an existing buffer for this path if there is one
+            local new_buf = vim.fn.bufadd(abs)
+            vim.bo[new_buf].buflisted = true
+            vim.fn.bufload(new_buf)
+            M.active_buffers[key] = new_buf
+          end
         end
 
         if not vim.api.nvim_win_is_valid(M.parent_win) then
-            vim.cmd.split()
-            M.parent_win = vim.api.nvim_get_current_win()
+          vim.cmd.split()
+          M.parent_win = vim.api.nvim_get_current_win()
         end
         vim.api.nvim_win_set_buf(M.parent_win, M.active_buffers[key])
         if vim.api.nvim_win_is_valid(M.state.win) then
-            vim.api.nvim_win_hide(M.state.win)
+          vim.api.nvim_win_hide(M.state.win)
         end
       end, { buffer = M.state.buf, nowait = true })
+    end
 
       local group = vim.api.nvim_create_augroup("FloatingBuffers", { clear = true })
       vim.api.nvim_create_autocmd({'InsertLeave','TextChanged'}, {
